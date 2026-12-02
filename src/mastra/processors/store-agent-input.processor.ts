@@ -54,7 +54,10 @@ export const storedAgentInputProcessors = [
     stripControlChars: true,
     collapseWhitespace: true,
   }),
-  new TokenLimiter(127000),
+  new TokenLimiter({
+    limit: 127000,
+    strategy: "truncate",
+  }),
   // SQLRegexFiliter,
   // inputClassifierGuardrail,
   // promptInjectionGuardrail,

@@ -1,14 +1,14 @@
 import { ModelWithRetries } from "@mastra/core/agent";
 
 export const storedAgentModels: ModelWithRetries[] = [
-  {
-    model: "ollama-cloud/gpt-oss:120b",
-    maxRetries: 3,
-  },
-  {
-    model: "nvidia/nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
-    maxRetries: 2,
-  },
+  // {
+  //   model: "ollama-cloud/gpt-oss:120b",
+  //   maxRetries: 3,
+  // },
+  // {
+  //   model: "nvidia/nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
+  //   maxRetries: 2,
+  // },
   {
     model: "openrouter/google/gemma-4-31b-it:free",
     maxRetries: 3,
