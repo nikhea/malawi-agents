@@ -31,6 +31,27 @@ export function redisUrl(env: NodeJS.ProcessEnv = process.env): string {
   return firstNonEmpty(env.REDIS_URL) ?? 'redis://localhost:6379';
 }
 
+/**
+ * Maximum USD a single scope may spend per instant-cost-guard window.
+ *
+ * Defaults to 1.50, which covers a full `MAX_STEPS` run on the most expensive
+ * model in the store agent's fallback list. Tune per deployment.
+ */
+export function instantCostGuardMaxCost(
+  env: NodeJS.ProcessEnv = process.env,
+): number {
+  const raw = firstNonEmpty(env.INSTANT_COST_GUARD_MAX_COST);
+  if (!raw) return 1.5;
+
+  const parsed = Number(raw);
+  if (!Number.isFinite(parsed) || parsed <= 0) {
+    throw new Error(
+      `INSTANT_COST_GUARD_MAX_COST must be a positive number, got "${raw}".`,
+    );
+  }
+  return parsed;
+}
+
 /** Validated Pino log level; unknown values fall back to `info`. */
 export function mastraLogLevel(value?: string): MastraLogLevel {
   return value === 'debug' || value === 'warn' || value === 'error'

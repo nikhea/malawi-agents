@@ -453,30 +453,69 @@ export const storeAppHtml = String.raw`<!doctype html>
       }).join("\n");
     }
 
+    // Hosts differ in how they hand a tool result to the app: some pass
+    // structuredContent as a parsed value, others as the JSON text of it.
+    // Normalise both before the view code inspects the shape.
+    function parsePayload(value) {
+      let current = value;
+      for (let depth = 0; depth < 6 && typeof current === "string"; depth++) {
+        let text = current.trim();
+        if (!text) return current;
+
+        // Some hosts put structured content in a markdown JSON fence.
+        const fence = String.fromCharCode(96, 96, 96);
+        if (text.indexOf(fence + "json") === 0 && text.slice(-3) === fence) {
+          text = text.slice(7, -3).trim();
+        } else if (text.indexOf(fence) === 0 && text.slice(-3) === fence) {
+          text = text.slice(3, -3).trim();
+        }
+
+        try {
+          current = JSON.parse(text);
+        } catch (error) {
+          return current;
+        }
+      }
+      return current;
+    }
+
+    function unwrapResult(value) {
+      // MCPServer and some hosts wrap structured content in result/data/payload
+      // envelopes. Ignore metadata while unwrapping; Claude may include it in
+      // the same object instead of sending a single-key result.
+      let current = value;
+      for (let depth = 0; depth < 6; depth++) {
+        if (!current || typeof current !== "object" || Array.isArray(current)) return current;
+        if (Object.prototype.hasOwnProperty.call(current, "result")) {
+          current = current.result;
+          continue;
+        }
+        if (Object.prototype.hasOwnProperty.call(current, "data")) {
+          current = current.data;
+          continue;
+        }
+        if (Object.prototype.hasOwnProperty.call(current, "payload")) {
+          current = current.payload;
+          continue;
+        }
+        return current;
+      }
+      return current;
+    }
+
     function payload(result) {
       if (!result) return null;
-      if (result.structuredContent !== undefined) {
-        const value = result.structuredContent;
-        // MCPServer wraps array output schemas in a single result object so
-        // the MCP structured content stays object-shaped. Unwrap it for the UI.
-        if (
-          value &&
-          typeof value === "object" &&
-          !Array.isArray(value) &&
-          Object.keys(value).length === 1 &&
-          "result" in value
-        ) {
-          return value.result;
-        }
-        return value;
+      const structured = result.structuredContent !== undefined
+        ? result.structuredContent
+        : result.structured_content !== undefined
+          ? result.structured_content
+          : undefined;
+      if (structured !== undefined) {
+        return parsePayload(unwrapResult(parsePayload(structured)));
       }
       const text = textFromContent(result);
       if (!text) return null;
-      try {
-        return JSON.parse(text);
-      } catch (error) {
-        return text;
-      }
+      return parsePayload(text);
     }
 
     function kindOf(data) {

@@ -7,15 +7,22 @@ import {
 } from "@mastra/core/processors";
 import { MAX_STEPS } from "../utils/constant.utils";
 import { EnsureFinalResponseProcessor } from "./ensure-final-response";
-import { llmGuardrailModel } from "../lib/malawi-config";
+import {
+  instantCostGuardMaxCost,
+  llmGuardrailModel,
+} from "../lib/malawi-config";
 import { inputClassifierGuardrail } from "../classifier/store-validate.classifier";
 import { SQLRegexFiliter } from "./sql-prompt-injection.processor";
+import { instantCostGuard } from "./instant-cost-guard.instance";
 
+// Observability-based second opinion. The instant cost guard is authoritative
+// and blocks before the provider call; this one only warns so the two budgets
+// cannot conflict.
 const tokenCostControl = new TokenCostControl({
-  maxCost: 0.001,
+  maxCost: instantCostGuardMaxCost(),
   scope: "resource",
   window: "1h",
-  strategy: "block",
+  strategy: "warn",
   includeBreakdown: true,
   warnAtPercent: 80,
   message: "Token cost limit exceeded. Please try again later.",
@@ -54,12 +61,18 @@ export const storedAgentInputProcessors = [
     stripControlChars: true,
     collapseWhitespace: true,
   }),
-  new TokenLimiter(127000),
+  new TokenLimiter({
+    limit: 127000,
+    strategy: "truncate",
+  }),
   // SQLRegexFiliter,
   // inputClassifierGuardrail,
   // promptInjectionGuardrail,
   // inputModerationGuardrail,
   tokenCostControl,
   new EnsureFinalResponseProcessor(MAX_STEPS),
+  // Last so it reserves after every other prompt processor has run and no
+  // later input processor can abort after the reservation is made.
+  instantCostGuard,
   // new DateInjectorProcessor(),
 ];

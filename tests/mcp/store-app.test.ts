@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { storeAgent } from '../../src/mastra/agents/store.agent';
 import { storeAppServer, STORE_APP_PLACEHOLDER_IMAGE } from '../../src/mastra/mcp/store-app.server';
 import { STORE_APP_URI, storeAppTools, storeMcpTools } from '../../src/mastra/mcp/store-app.tools';
+import { summarizeStoreToolResult } from '../../src/mastra/mcp/store-app.summary';
 import { storeAgentTools } from '../../src/mastra/tools/store-toolset';
 
 type ToolWithApp = {
@@ -327,11 +328,12 @@ describe('Malawi Store MCP App', () => {
       convertTools: (args: object) => Promise<Record<string, ToolWithApp>>;
     };
     const converted = await agent.convertTools({});
-
-    expect(Object.keys(converted).sort()).toEqual(
-      Object.keys(storeAppTools).sort(),
+    const storeTools = Object.keys(converted).filter(
+      (name) => !name.startsWith('knowledge_'),
     );
-    for (const name of Object.keys(converted)) {
+
+    expect(storeTools.sort()).toEqual(Object.keys(storeAppTools).sort());
+    for (const name of storeTools) {
       expect(converted[name].mcp?._meta?.ui?.resourceUri).toBe(STORE_APP_URI);
     }
   });
@@ -1073,5 +1075,108 @@ describe('Malawi Store MCP App', () => {
     }
 
     expect(storeAppServer.getToolInfo('create-payment-intent')).toBeUndefined();
+  });
+
+  it('renders the wishlist when a host sends structuredContent as a JSON string', async () => {
+    const resource = await storeAppServer.readResource(STORE_APP_URI);
+    const app = launchStoreApp(resource.contents[0].text ?? '');
+
+    app.deliver({
+      jsonrpc: '2.0',
+      method: 'ui/notifications/tool-result',
+      params: { structuredContent: JSON.stringify([wishlistItem]) },
+    });
+
+    expect(app.root.innerHTML).toContain('<h1>Wishlist</h1>');
+    expect(app.root.innerHTML).toContain('Balaka Embroidered Tunic');
+    expect(app.root.innerHTML).not.toContain(
+      'The store reported the result of that request',
+    );
+  });
+
+  it('renders orders when a host sends structuredContent as a JSON string', async () => {
+    const resource = await storeAppServer.readResource(STORE_APP_URI);
+    const app = launchStoreApp(resource.contents[0].text ?? '');
+
+    app.deliver({
+      jsonrpc: '2.0',
+      method: 'ui/notifications/tool-result',
+      params: { structuredContent: JSON.stringify([pendingOrder]) },
+    });
+
+    expect(app.root.innerHTML).toContain('Pending order');
+    expect(app.root.innerHTML).not.toContain(
+      'The store reported the result of that request',
+    );
+  });
+
+  it('renders Claude-style nested and snake_case structured content', async () => {
+    const resource = await storeAppServer.readResource(STORE_APP_URI);
+    const app = launchStoreApp(resource.contents[0].text ?? '');
+
+    app.deliver({
+      jsonrpc: '2.0',
+      method: 'ui/notifications/tool-result',
+      params: {
+        structured_content: {
+          result: JSON.stringify([wishlistItem]),
+          _meta: { ui: { resourceUri: STORE_APP_URI } },
+        },
+      },
+    });
+
+    expect(app.root.innerHTML).toContain('<h1>Wishlist</h1>');
+    expect(app.root.innerHTML).toContain('Balaka Embroidered Tunic');
+    expect(app.root.innerHTML).not.toContain('[{"product_id"');
+  });
+
+  it('renders JSON content instead of treating it as a status message', async () => {
+    const resource = await storeAppServer.readResource(STORE_APP_URI);
+    const app = launchStoreApp(resource.contents[0].text ?? '');
+
+    app.deliver({
+      jsonrpc: '2.0',
+      method: 'ui/notifications/tool-result',
+      params: {
+        content: [{ type: 'text', text: JSON.stringify([wishlistItem]) }],
+      },
+    });
+
+    expect(app.root.innerHTML).toContain('<h1>Wishlist</h1>');
+    expect(app.root.innerHTML).toContain('Balaka Embroidered Tunic');
+    expect(app.root.innerHTML).not.toContain('<h1>Update</h1>');
+  });
+});
+
+describe('store tool result summaries', () => {
+  it('summarizes a wishlist list', () => {
+    const text = summarizeStoreToolResult('list-wishlist', [wishlistItem]);
+
+    expect(text).toContain('1 saved item');
+    expect(text).toContain('Balaka Embroidered Tunic');
+    expect(text).toContain('$38.24');
+  });
+
+  it('summarizes a list of orders', () => {
+    const text = summarizeStoreToolResult('list-orders', [pendingOrder]);
+
+    expect(text).toContain('1 order');
+    expect(text).toContain('Pending order');
+    expect(text).toContain('$38.24');
+  });
+
+  it('summarizes a cart', () => {
+    const text = summarizeStoreToolResult('get-cart', cartWithLine);
+
+    expect(text).toContain('Cart: 1 line');
+    expect(text).toContain('subtotal $38.24');
+    expect(text).toContain('Balaka Embroidered Tunic');
+  });
+
+  it('summarizes a product detail', () => {
+    const text = summarizeStoreToolResult('get-product', productDetail);
+
+    expect(text).toContain('Balaka Embroidered Tunic');
+    expect(text).toContain('1 variant');
   });
 });

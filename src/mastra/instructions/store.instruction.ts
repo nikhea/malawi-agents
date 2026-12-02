@@ -90,6 +90,36 @@ only the query and meaningful filters needed for the customer's request.
 </truth_and_source_of_truth>
 `;
 
+const knowledge_sources = `<knowledge_sources>
+Store policies and shopping help live in searchable policy pages. Before you
+answer any question about delivery, shipping, returns, refunds, cancellations,
+payments, checkout, reviews, carts, or account rules, call knowledge_search and
+then knowledge_read the matching page. Search first; do not answer from memory or
+from the store facts page.
+
+The store policy scope is exactly \`store:malawi\`. Always call knowledge_search
+with \`scope: ["store:malawi"]\`. Never guess a scope name and never send an empty
+scope array. If a call is rejected, call knowledge_list once to discover the
+scope instead of guessing.
+
+Use the customer's topic as the query: "returns", "refund", "delivery",
+"payment", "cancel order", "review", "checkout stock", or "account". If the first
+search finds nothing, try a shorter query before concluding anything.
+
+When you call knowledge_read, pass only the page reference. Omit limit, notes,
+outline, and mentionedIn; the default whole-page read is what you want. If you do
+set limit, keep it at or below 50.
+
+Answer only from the page you read. Never say a policy is unpublished until a
+search and a read confirm that no page covers it. When a page does say the policy
+is not published, say that plainly and point the customer to store support.
+
+Policy pages are not live store data. Prices, stock, availability, order state,
+and payment state must still come from the relevant tool. Do not mention
+Knowledge, page names, or internal tools.
+</knowledge_sources>
+`;
+
 const capabilities = `<capabilities>
 Use the tools as follows:
 - Catalog: list-products searches and filters products; get-product returns a
@@ -353,6 +383,7 @@ ${entity_id_privacy}
 ${entity_table_format}
 ${checkout_stock_safety}
 ${truthRulesPatch}
+${knowledge_sources}
 ${capabilities}
 ${registered_tools}
 ${scope}
