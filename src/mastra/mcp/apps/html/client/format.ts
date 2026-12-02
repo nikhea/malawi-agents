@@ -42,30 +42,46 @@ export const formatScript = String.raw`
       }).join("\n");
     }
 
+    // Hosts differ in how they hand a tool result to the app: some pass
+    // structuredContent as a parsed value, others as the JSON text of it.
+    // Normalise both before the view code inspects the shape.
+    function parsePayload(value) {
+      let current = value;
+      for (let depth = 0; depth < 2 && typeof current === "string"; depth++) {
+        const text = current.trim();
+        if (!text) return current;
+        try {
+          current = JSON.parse(text);
+        } catch (error) {
+          return current;
+        }
+      }
+      return current;
+    }
+
+    function unwrapResult(value) {
+      // MCPServer wraps array output schemas in a single result object so
+      // the MCP structured content stays object-shaped. Unwrap it for the UI.
+      if (
+        value &&
+        typeof value === "object" &&
+        !Array.isArray(value) &&
+        Object.keys(value).length === 1 &&
+        "result" in value
+      ) {
+        return value.result;
+      }
+      return value;
+    }
+
     function payload(result) {
       if (!result) return null;
       if (result.structuredContent !== undefined) {
-        const value = result.structuredContent;
-        // MCPServer wraps array output schemas in a single result object so
-        // the MCP structured content stays object-shaped. Unwrap it for the UI.
-        if (
-          value &&
-          typeof value === "object" &&
-          !Array.isArray(value) &&
-          Object.keys(value).length === 1 &&
-          "result" in value
-        ) {
-          return value.result;
-        }
-        return value;
+        return parsePayload(unwrapResult(parsePayload(result.structuredContent)));
       }
       const text = textFromContent(result);
       if (!text) return null;
-      try {
-        return JSON.parse(text);
-      } catch (error) {
-        return text;
-      }
+      return parsePayload(text);
     }
 
     function labelize(key) {
