@@ -47,9 +47,15 @@ export const formatScript = String.raw`
     // Normalise both before the view code inspects the shape.
     function parsePayload(value) {
       let current = value;
-      for (let depth = 0; depth < 2 && typeof current === "string"; depth++) {
-        const text = current.trim();
+      for (let depth = 0; depth < 6 && typeof current === "string"; depth++) {
+        let text = current.trim();
         if (!text) return current;
+        const fence = String.fromCharCode(96, 96, 96);
+        if (text.indexOf(fence + "json") === 0 && text.slice(-3) === fence) {
+          text = text.slice(7, -3).trim();
+        } else if (text.indexOf(fence) === 0 && text.slice(-3) === fence) {
+          text = text.slice(3, -3).trim();
+        }
         try {
           current = JSON.parse(text);
         } catch (error) {
@@ -60,24 +66,35 @@ export const formatScript = String.raw`
     }
 
     function unwrapResult(value) {
-      // MCPServer wraps array output schemas in a single result object so
-      // the MCP structured content stays object-shaped. Unwrap it for the UI.
-      if (
-        value &&
-        typeof value === "object" &&
-        !Array.isArray(value) &&
-        Object.keys(value).length === 1 &&
-        "result" in value
-      ) {
-        return value.result;
+      let current = value;
+      for (let depth = 0; depth < 6; depth++) {
+        if (!current || typeof current !== "object" || Array.isArray(current)) return current;
+        if (Object.prototype.hasOwnProperty.call(current, "result")) {
+          current = current.result;
+          continue;
+        }
+        if (Object.prototype.hasOwnProperty.call(current, "data")) {
+          current = current.data;
+          continue;
+        }
+        if (Object.prototype.hasOwnProperty.call(current, "payload")) {
+          current = current.payload;
+          continue;
+        }
+        return current;
       }
-      return value;
+      return current;
     }
 
     function payload(result) {
       if (!result) return null;
-      if (result.structuredContent !== undefined) {
-        return parsePayload(unwrapResult(parsePayload(result.structuredContent)));
+      const structured = result.structuredContent !== undefined
+        ? result.structuredContent
+        : result.structured_content !== undefined
+          ? result.structured_content
+          : undefined;
+      if (structured !== undefined) {
+        return parsePayload(unwrapResult(parsePayload(structured)));
       }
       const text = textFromContent(result);
       if (!text) return null;

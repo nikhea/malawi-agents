@@ -1109,6 +1109,43 @@ describe('Malawi Store MCP App', () => {
       'The store reported the result of that request',
     );
   });
+
+  it('renders Claude-style nested and snake_case structured content', async () => {
+    const resource = await storeAppServer.readResource(STORE_APP_URI);
+    const app = launchStoreApp(resource.contents[0].text ?? '');
+
+    app.deliver({
+      jsonrpc: '2.0',
+      method: 'ui/notifications/tool-result',
+      params: {
+        structured_content: {
+          result: JSON.stringify([wishlistItem]),
+          _meta: { ui: { resourceUri: STORE_APP_URI } },
+        },
+      },
+    });
+
+    expect(app.root.innerHTML).toContain('<h1>Wishlist</h1>');
+    expect(app.root.innerHTML).toContain('Balaka Embroidered Tunic');
+    expect(app.root.innerHTML).not.toContain('[{"product_id"');
+  });
+
+  it('renders JSON content instead of treating it as a status message', async () => {
+    const resource = await storeAppServer.readResource(STORE_APP_URI);
+    const app = launchStoreApp(resource.contents[0].text ?? '');
+
+    app.deliver({
+      jsonrpc: '2.0',
+      method: 'ui/notifications/tool-result',
+      params: {
+        content: [{ type: 'text', text: JSON.stringify([wishlistItem]) }],
+      },
+    });
+
+    expect(app.root.innerHTML).toContain('<h1>Wishlist</h1>');
+    expect(app.root.innerHTML).toContain('Balaka Embroidered Tunic');
+    expect(app.root.innerHTML).not.toContain('<h1>Update</h1>');
+  });
 });
 
 describe('store tool result summaries', () => {
