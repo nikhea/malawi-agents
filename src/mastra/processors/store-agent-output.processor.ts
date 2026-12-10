@@ -45,5 +45,5 @@ export const storedAgentErrorProcessors = [
   new ProviderHistoryCompat(),
   // Releases the reservation when the provider call fails. Also keeps the
   // error-processor runner non-empty, which is required for processAPIError.
-  instantCostGuard,
+  // instantCostGuard,
 ];

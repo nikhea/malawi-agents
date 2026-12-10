@@ -73,6 +73,6 @@ export const storedAgentInputProcessors = [
   new EnsureFinalResponseProcessor(MAX_STEPS),
   // Last so it reserves after every other prompt processor has run and no
   // later input processor can abort after the reservation is made.
-  instantCostGuard,
+  // instantCostGuard,
   // new DateInjectorProcessor(),
 ];
