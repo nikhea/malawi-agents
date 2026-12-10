@@ -1,7 +1,6 @@
 import { MCPServer } from "@mastra/mcp";
 import { storeAppHtml } from "./apps/store-app.html";
 import { STORE_APP_URI, storeMcpTools } from "./store-app.tools";
-import { summarizeStoreToolResult } from "./store-app.summary";
 
 /** Placeholder used by the app until the catalog has real product photography. */
 export const STORE_APP_PLACEHOLDER_IMAGE =
@@ -19,6 +18,8 @@ export const storeAppServer = new MCPServer({
   id: "malawi-store",
   name: "Malawi Store",
   title: "Malawi Store",
+  // appsRequireClientSupport: true,
+
   description:
     "Browse the Malawi Store catalog, manage a cart and wishlist, review orders, read reviews, and inspect the signed-in account.",
   version: "1.0.0",
@@ -26,19 +27,6 @@ export const storeAppServer = new MCPServer({
   instructions:
     "Use these tools for Malawi Store shopping. Product prices are integer minor units. Read the cart before checkout, and require an exact variant ID whenever you add a variant product to the cart.",
   tools: storeMcpTools,
-  toolResult: {
-    // App-capable clients render the `ui://` resource and read
-    // `structuredContent`. Plain MCP clients get a readable text block instead
-    // of a raw JSON dump. `structuredContent` is preserved for the app.
-    transform: ({ toolName, output, result }) => {
-      const text = summarizeStoreToolResult(toolName, output);
-      if (!text) return undefined;
-      return {
-        ...result,
-        content: [{ type: "text" as const, text }],
-      };
-    },
-  },
   appResources: {
     [STORE_APP_URI]: {
       name: "Malawi Store",
